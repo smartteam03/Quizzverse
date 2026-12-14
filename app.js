@@ -1,8 +1,21 @@
 import * as THREE from 'three';
 import { WORLDS } from './worlds.js';
 import { ClassroomManager } from './classroom.js';
+import { sound } from './sound.js';
 
-const STORAGE_KEY = 'quizzverse_save_v3';
+const STORAGE_KEY = 'quizzverse_save_v4';
+const TEACHER_PIN = '849201'; // Ganti dengan PIN rahasia guru
+
+function verifyTeacherPin() {
+  if (sessionStorage.getItem('qv_teacher_verified') === '1') return true;
+  const input = prompt('Masukkan PIN Guru:');
+  if (input === TEACHER_PIN) {
+    sessionStorage.setItem('qv_teacher_verified', '1');
+    return true;
+  }
+  alert('PIN Guru salah.');
+  return false;
+}
 
 const DEFAULT_PACK = {
   judul: 'Paket Jelajah QuizzVerse',
@@ -15,8 +28,22 @@ const DEFAULT_PACK = {
       waktu: 20,
       materi: 'Pecahan menyatakan bagian dari keseluruhan. Samakan penyebut sebelum menjumlahkan.',
       soal: [
-        { q: 'Hasil dari 1/2 + 1/4 adalah...', opsi: ['3/4', '2/6', '1/6', '2/4'], jawab: 0, bahas: '1/2 = 2/4, jadi 2/4 + 1/4 = 3/4.' },
-        { q: 'Luas persegi bersisi 6 cm adalah...', opsi: ['24 cm²', '36 cm²', '12 cm²', '30 cm²'], jawab: 1, bahas: '6 × 6 = 36 cm².' }
+        {
+          q: 'Hasil dari 1/2 + 1/4 adalah...',
+          gambar: '',
+          opsi: ['3/4', '2/6', '1/6', '2/4'],
+          opsiGambar: ['', '', '', ''],
+          jawab: 0,
+          bahas: '1/2 = 2/4, jadi 2/4 + 1/4 = 3/4.'
+        },
+        {
+          q: 'Luas persegi bersisi 6 cm adalah...',
+          gambar: '',
+          opsi: ['24 cm²', '36 cm²', '12 cm²', '30 cm²'],
+          opsiGambar: ['', '', '', ''],
+          jawab: 1,
+          bahas: '6 × 6 = 36 cm².'
+        }
       ]
     },
     {
@@ -27,8 +54,22 @@ const DEFAULT_PACK = {
       waktu: 20,
       materi: 'Fotosintesis adalah proses tumbuhan membuat makanan dengan bantuan cahaya matahari.',
       soal: [
-        { q: 'Gas yang dihasilkan saat fotosintesis adalah...', opsi: ['CO2', 'Nitrogen', 'Oksigen', 'Hidrogen'], jawab: 2, bahas: 'Tumbuhan melepas Oksigen.' },
-        { q: 'Planet terdekat dari Matahari adalah...', opsi: ['Venus', 'Mars', 'Merkurius', 'Bumi'], jawab: 2, bahas: 'Merkurius paling dekat dengan Matahari.' }
+        {
+          q: 'Gas yang dihasilkan saat fotosintesis adalah...',
+          gambar: '',
+          opsi: ['CO2', 'Nitrogen', 'Oksigen', 'Hidrogen'],
+          opsiGambar: ['', '', '', ''],
+          jawab: 2,
+          bahas: 'Tumbuhan melepas Oksigen.'
+        },
+        {
+          q: 'Planet terdekat dari Matahari adalah...',
+          gambar: '',
+          opsi: ['Venus', 'Mars', 'Merkurius', 'Bumi'],
+          opsiGambar: ['', '', '', ''],
+          jawab: 2,
+          bahas: 'Merkurius paling dekat dengan Matahari.'
+        }
       ]
     }
   ]
@@ -69,11 +110,10 @@ function updateHUD() {
   document.getElementById('hud-pack-title').textContent = appState.pack.judul || 'QuizzVerse';
 }
 
-// Scene 3D
-const container = document.getElementById('canvas-container') || document.getElementById('game-container') || document.body;
+// Scene 3D & Pencahayaan
+const container = document.getElementById('game-container');
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 300);
-
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 220);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -100,7 +140,7 @@ scene.add(dirLight);
 
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(180, 180),
-  new THREE.MeshStandardMaterial({ color: 0x4ade80 })
+  new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.85 })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
@@ -128,10 +168,32 @@ function applyWorld(worldId) {
 }
 applyWorld(appState.worldId);
 
-// Karakter + Animasi Jalan & Lompat
+// Tombol Grafik Tinggi / Ringan
+let highGraphics = true;
+const gfxBtn = document.getElementById('btn-toggle-gfx');
+gfxBtn?.addEventListener('click', () => {
+  highGraphics = !highGraphics;
+  renderer.shadowMap.enabled = highGraphics;
+  dirLight.castShadow = highGraphics;
+  renderer.setPixelRatio(highGraphics ? Math.min(window.devicePixelRatio, 2) : 1);
+  scene.traverse((obj) => {
+    if (obj.material) obj.material.needsUpdate = true;
+  });
+  gfxBtn.innerHTML = highGraphics ? '✨ <span>Grafik: Tinggi</span>' : '⚡ <span>Grafik: Ringan</span>';
+});
+
+// Suara & Musik Latar
+window.addEventListener('pointerdown', () => sound.startBgm(), { once: true });
+window.addEventListener('keydown', () => sound.startBgm(), { once: true });
+const soundBtn = document.getElementById('btn-toggle-sound');
+soundBtn?.addEventListener('click', () => {
+  const isMuted = sound.toggleMute();
+  soundBtn.innerHTML = isMuted ? '🔇 <span>Bisu</span>' : '🔊 <span>Suara</span>';
+});
+
+// Karakter + Animasi Jalan, Lengan & Lompat
 const player = new THREE.Group();
 
-// Bayangan lingkaran lembut tepat di bawah karakter
 const shadowBlob = new THREE.Mesh(
   new THREE.CircleGeometry(0.65, 20),
   new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.32 })
@@ -144,7 +206,6 @@ const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.08, 0.56), shirtMa
 bodyMesh.position.y = 1.05;
 bodyMesh.castShadow = true;
 
-// Kerah baju putih
 const collar = new THREE.Mesh(
   new THREE.BoxGeometry(0.55, 0.14, 0.6),
   new THREE.MeshStandardMaterial({ color: 0xffffff })
@@ -159,7 +220,6 @@ const headMesh = new THREE.Mesh(
 );
 headMesh.castShadow = true;
 
-// Sepasang mata & senyum
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.05), eyeMat);
 leftEye.position.set(-0.18, 0.06, 0.39);
@@ -172,7 +232,6 @@ const mouth = new THREE.Mesh(
 mouth.position.set(0, -0.16, 0.39);
 headGroup.add(headMesh, leftEye, rightEye, mouth);
 
-// Lengan kiri & kanan (ikut mengayun)
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a });
 const leftArmPivot = new THREE.Group();
 leftArmPivot.position.set(-0.62, 1.48, 0);
@@ -213,8 +272,6 @@ const rightLegPivot = makeLeg(0.22);
 const hatGroup = new THREE.Group();
 hatGroup.position.set(0, 2.52, 0);
 
-player.add(shadowBlob, bodyMesh, collar, headGroup, leftArmPivot, rightArmPivot, bagMesh, leftLegPivot, rightLegPivot, hatGroup);
-
 function rebuildHatModel(hatType) {
   while (hatGroup.children.length) hatGroup.remove(hatGroup.children[0]);
   if (hatType === 'cap') {
@@ -240,12 +297,12 @@ function applyCharacterCustomization() {
 }
 applyCharacterCustomization();
 
+player.add(shadowBlob, bodyMesh, collar, headGroup, leftArmPivot, rightArmPivot, bagMesh, leftLegPivot, rightLegPivot, hatGroup);
 player.position.set(0, 0, 8);
 scene.add(player);
 
 let walkCycle = 0;
 function updatePlayerAnimation(dt, moveMag, grounded) {
-  // Bayangan tetap menempel di tanah (y = 0) saat karakter melompat
   shadowBlob.position.y = -player.position.y + 0.03;
   const heightScale = Math.max(0.55, 1 - player.position.y * 0.12);
   shadowBlob.scale.setScalar(heightScale);
@@ -302,18 +359,17 @@ function createLabelSprite(text) {
 function rebuildCityBuildings() {
   while (buildingsGroup.children.length) buildingsGroup.remove(buildingsGroup.children[0]);
   buildingZones = [];
-
   const list = appState.pack.mapel || [];
   list.forEach((mapel, idx) => {
-    const col = idx % 2 === 0 ? -1 : 1;
-    const row = Math.floor(idx / 2);
-    const x = col * 11;
-    const z = -6 - row * 14;
+    const radius = Math.max(14, list.length * 3.1);
+    const t = list.length === 1 ? 0.5 : idx / (list.length - 1);
+    const angle = -Math.PI * 0.85 + t * (-Math.PI * 0.15 - -Math.PI * 0.85);
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius - 4;
 
     const group = new THREE.Group();
     group.position.set(x, 0, z);
 
-    // Fondasi teras batu
     const basePlinth = new THREE.Mesh(
       new THREE.BoxGeometry(6.8, 0.4, 6.8),
       new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
@@ -321,7 +377,6 @@ function rebuildCityBuildings() {
     basePlinth.position.y = 0.2;
     basePlinth.receiveShadow = true;
 
-    // Badan gedung
     const box = new THREE.Mesh(
       new THREE.BoxGeometry(6, 6.2, 6),
       new THREE.MeshStandardMaterial({ color: mapel.warna || '#3b82f6', roughness: 0.45 })
@@ -330,12 +385,12 @@ function rebuildCityBuildings() {
     box.castShadow = true;
     box.receiveShadow = true;
 
-    // Atap bertingkat
     const roofTrim = new THREE.Mesh(
       new THREE.BoxGeometry(6.5, 0.35, 6.5),
       new THREE.MeshStandardMaterial({ color: 0xf8fafc })
     );
     roofTrim.position.y = 6.55;
+
     const roof = new THREE.Mesh(
       new THREE.ConeGeometry(4.9, 2.3, 4),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
@@ -344,7 +399,6 @@ function rebuildCityBuildings() {
     roof.rotation.y = Math.PI / 4;
     roof.castShadow = true;
 
-    // Jendela kaca menyala hangat di lantai 2
     const winMat = new THREE.MeshStandardMaterial({
       color: 0xfef08a,
       emissive: 0xf59e0b,
@@ -356,12 +410,12 @@ function rebuildCityBuildings() {
       group.add(win);
     });
 
-    // Pintu masuk berbingkai & dua pilar depan
     const doorFrame = new THREE.Mesh(
       new THREE.BoxGeometry(1.9, 2.6, 0.25),
       new THREE.MeshStandardMaterial({ color: 0x0f172a })
     );
     doorFrame.position.set(0, 1.5, 3.02);
+
     const door = new THREE.Mesh(
       new THREE.BoxGeometry(1.5, 2.35, 0.3),
       new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xca8a04, emissiveIntensity: 0.2 })
@@ -376,7 +430,6 @@ function rebuildCityBuildings() {
       group.add(pillar);
     });
 
-    // Portal lingkaran interaksi
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.35, 1.85, 36),
       new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
@@ -389,11 +442,7 @@ function rebuildCityBuildings() {
 
     group.add(basePlinth, box, roofTrim, roof, doorFrame, door, ring, label);
     buildingsGroup.add(group);
-
-    buildingZones.push({
-      data: mapel,
-      doorWorldPos: new THREE.Vector3(x, 0, z + 4.7)
-    });
+    buildingZones.push({ data: mapel, doorWorldPos: new THREE.Vector3(x, 0, z + 4.7) });
   });
 }
 rebuildCityBuildings();
@@ -471,7 +520,13 @@ function updateCollectibles(dt, elapsed) {
       updateHUD();
       collectiblesGroup.remove(mesh);
       activeCollectibles.splice(i, 1);
-      showToast(data.kind === 'book' ? `📖 ${data.title}! +${data.value} Koin & +${data.xp} XP` : `🪙 +${data.value} Koin & +${data.xp} XP`);
+      if (data.kind === 'book') {
+        sound.sfxBook();
+        showToast(`📖 ${data.title}! +${data.value} Koin & +${data.xp} XP`);
+      } else {
+        sound.sfxCoin();
+        showToast(`🪙 +${data.value} Koin & +${data.xp} XP`);
+      }
     }
   }
 }
@@ -484,7 +539,9 @@ const classroom = new ClassroomManager(
     saveState();
     rebuildCityBuildings();
     updateHUD();
-  }
+  },
+  null,
+  verifyTeacherPin
 );
 
 // Kontrol Keyboard, Mouse & Joystick
@@ -501,16 +558,19 @@ function hasOpenModal() {
 }
 
 function triggerJump() {
-  if (!hasOpenModal() && isGrounded) {
+  if (!hasOpenModal() && !classroom.isGameplayPausedByTeacher() && isGrounded) {
     velocityY = activeJumpSpeed;
     isGrounded = false;
+    sound.sfxJump();
   }
 }
 
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Space') triggerJump();
-  if (e.code === 'KeyE' && activeBuilding && !hasOpenModal()) openBuildingModal(activeBuilding);
+  if (e.code === 'KeyE' && activeBuilding && !hasOpenModal() && !classroom.isGameplayPausedByTeacher()) {
+    openBuildingModal(activeBuilding);
+  }
 });
 window.addEventListener('keyup', (e) => (keys[e.code] = false));
 window.addEventListener('mousedown', (e) => {
@@ -558,8 +618,23 @@ joystickZone.addEventListener('pointerup', () => {
 });
 document.getElementById('btn-touch-jump').addEventListener('click', triggerJump);
 document.getElementById('btn-touch-interact').addEventListener('click', () => {
-  if (activeBuilding && !hasOpenModal()) openBuildingModal(activeBuilding);
+  if (activeBuilding && !hasOpenModal() && !classroom.isGameplayPausedByTeacher()) openBuildingModal(activeBuilding);
 });
+
+function setQuestionImage(imgEl, src) {
+  if (!imgEl) return;
+  const cleanSrc = String(src || '').trim();
+  if (!cleanSrc) {
+    imgEl.removeAttribute('src');
+    imgEl.classList.add('hidden');
+    return;
+  }
+  imgEl.src = cleanSrc;
+  imgEl.classList.remove('hidden');
+  imgEl.onerror = () => {
+    imgEl.classList.add('hidden');
+  };
+}
 
 // Kuis Gedung
 const quizModal = document.getElementById('quiz-modal');
@@ -569,7 +644,7 @@ const viewResult = document.getElementById('view-result');
 const interactPrompt = document.getElementById('interact-prompt');
 const touchInteractBtn = document.getElementById('btn-touch-interact');
 interactPrompt.addEventListener('click', () => {
-  if (activeBuilding && !hasOpenModal()) openBuildingModal(activeBuilding);
+  if (activeBuilding && !hasOpenModal() && !classroom.isGameplayPausedByTeacher()) openBuildingModal(activeBuilding);
 });
 
 let quizState = {};
@@ -604,17 +679,37 @@ function renderQuestion() {
   document.getElementById('quiz-lives').textContent = '❤️'.repeat(quizState.lives) || '💔';
   document.getElementById('quiz-timer').textContent = `⏱️ ${quizState.timer}d`;
   document.getElementById('quiz-question').textContent = q.q;
+  setQuestionImage(document.getElementById('quiz-question-image'), q.gambar);
   document.getElementById('quiz-feedback').classList.add('hidden');
   document.getElementById('btn-next-question').classList.add('hidden');
+
   const grid = document.getElementById('quiz-options');
   grid.innerHTML = '';
+  const labels = ['A', 'B', 'C', 'D'];
   q.opsi.forEach((t, idx) => {
     const b = document.createElement('button');
     b.className = 'option-btn';
-    b.textContent = t;
+    b.type = 'button';
+
+    const imgUrl = q.opsiGambar && q.opsiGambar[idx] ? String(q.opsiGambar[idx]).trim() : '';
+    if (imgUrl) {
+      const img = document.createElement('img');
+      img.src = imgUrl;
+      img.className = 'option-img';
+      img.alt = `Opsi ${labels[idx] || idx + 1}`;
+      img.onerror = () => (img.style.display = 'none');
+      b.appendChild(img);
+    }
+
+    const span = document.createElement('span');
+    span.className = 'option-text-label';
+    span.textContent = t || `Opsi ${labels[idx] || idx + 1}`;
+    b.appendChild(span);
+
     b.onclick = () => resolveAnswer(idx, b);
     grid.appendChild(b);
   });
+
   quizState.interval = setInterval(() => {
     quizState.timer--;
     document.getElementById('quiz-timer').textContent = `⏱️ ${quizState.timer}d`;
@@ -628,8 +723,16 @@ function resolveAnswer(idx, btn) {
   const btns = document.querySelectorAll('#quiz-options .option-btn');
   btns.forEach((b) => (b.disabled = true));
   const ok = idx === q.jawab;
-  if (ok) { quizState.score++; if (btn) btn.classList.add('correct'); }
-  else { quizState.lives = Math.max(0, quizState.lives - 1); if (btn) btn.classList.add('wrong'); if (btns[q.jawab]) btns[q.jawab].classList.add('correct'); }
+  if (ok) {
+    quizState.score++;
+    if (btn) btn.classList.add('correct');
+    sound.sfxCorrect();
+  } else {
+    quizState.lives = Math.max(0, quizState.lives - 1);
+    if (btn) btn.classList.add('wrong');
+    if (btns[q.jawab]) btns[q.jawab].classList.add('correct');
+    sound.sfxWrong();
+  }
   document.getElementById('quiz-lives').textContent = '❤️'.repeat(quizState.lives) || '💔';
   const fb = document.getElementById('quiz-feedback');
   fb.innerHTML = `<strong>${ok ? '✅ Benar!' : '❌ Belum Tepat!'}</strong> ${q.bahas || ''}`;
@@ -712,17 +815,37 @@ function renderMg() {
   document.getElementById('mg-combo').textContent = `🔥 Combo ${mg.combo}`;
   document.getElementById('mg-timer').textContent = `⏱️ ${mg.timer}d`;
   document.getElementById('mg-question').textContent = q.q;
+  setQuestionImage(document.getElementById('mg-question-image'), q.gambar);
   document.getElementById('mg-feedback').classList.add('hidden');
   document.getElementById('btn-mg-next').classList.add('hidden');
+
   const wrap = document.getElementById('mg-options');
   wrap.innerHTML = '';
+  const labels = ['A', 'B', 'C', 'D'];
   q.opsi.forEach((t, idx) => {
     const b = document.createElement('button');
     b.className = 'option-btn';
-    b.textContent = t;
+    b.type = 'button';
+
+    const imgUrl = q.opsiGambar && q.opsiGambar[idx] ? String(q.opsiGambar[idx]).trim() : '';
+    if (imgUrl) {
+      const img = document.createElement('img');
+      img.src = imgUrl;
+      img.className = 'option-img';
+      img.alt = `Opsi ${labels[idx] || idx + 1}`;
+      img.onerror = () => (img.style.display = 'none');
+      b.appendChild(img);
+    }
+
+    const span = document.createElement('span');
+    span.className = 'option-text-label';
+    span.textContent = t || `Opsi ${labels[idx] || idx + 1}`;
+    b.appendChild(span);
+
     b.onclick = () => resolveMg(idx, b);
     wrap.appendChild(b);
   });
+
   mg.interval = setInterval(() => {
     mg.timer--;
     document.getElementById('mg-timer').textContent = `⏱️ ${mg.timer}d`;
@@ -740,10 +863,12 @@ function resolveMg(idx, btn) {
     mg.ok++; mg.combo++; mg.maxCombo = Math.max(mg.maxCombo, mg.combo);
     mg.coins += 10 + mg.timer * 2 + mg.combo * 5;
     if (btn) btn.classList.add('correct');
+    sound.sfxCorrect();
   } else {
     mg.combo = 0;
     if (btn) btn.classList.add('wrong');
     if (btns[q.jawab]) btns[q.jawab].classList.add('correct');
+    sound.sfxWrong();
   }
   document.getElementById('mg-combo').textContent = `🔥 Combo ${mg.combo}`;
   const fb = document.getElementById('mg-feedback');
@@ -817,7 +942,7 @@ document.getElementById('btn-reset-progress').addEventListener('click', () => {
   if (confirm('Reset semua progres?')) { localStorage.removeItem(STORAGE_KEY); location.reload(); }
 });
 
-// Mode Guru
+// Mode Guru (Soal Bergambar + Opsi Bergambar + Kunci Jawaban)
 const teacherModal = document.getElementById('teacher-modal');
 let draftPack = null;
 let selIdx = 0;
@@ -857,24 +982,70 @@ function renderTeacher() {
 
   const qWrap = document.getElementById('teacher-questions-list');
   qWrap.innerHTML = '';
+  const labels = ['A', 'B', 'C', 'D'];
+
   m.soal.forEach((q, qIdx) => {
+    if (typeof q.gambar !== 'string') q.gambar = '';
+    if (!Array.isArray(q.opsiGambar)) q.opsiGambar = ['', '', '', ''];
+
     const card = document.createElement('div');
     card.className = 'q-card';
     card.innerHTML = `
-      <div class="q-card-top"><span>Soal #${qIdx + 1}</span><button type="button" class="btn-mini btn-danger-outline">Hapus</button></div>
+      <div class="q-card-top">
+        <span>Soal #${qIdx + 1}</span>
+        <button type="button" class="btn-mini btn-danger-outline">Hapus</button>
+      </div>
       <input type="text" class="form-input q-in" value="${(q.q || '').replace(/"/g, '&quot;')}" placeholder="Pertanyaan..." />
-      <div class="q-opts-grid">
-        ${[0, 1, 2, 3].map((o) => `<input type="text" class="form-input o-in" data-o="${o}" value="${(q.opsi[o] || '').replace(/"/g, '&quot;')}" placeholder="Opsi ${o + 1}" />`).join('')}
+      <input type="text" class="form-input img-in" style="margin-top:6px;" value="${(q.gambar || '').replace(/"/g, '&quot;')}" placeholder="URL Gambar Soal opsional (contoh: ./assets/soal1.png)" />
+      ${q.gambar ? `<img src="${(q.gambar || '').replace(/"/g, '&quot;')}" alt="Pratinjau soal" class="q-img-preview" />` : ''}
+      <div style="margin-top:8px; display:flex; align-items:center; gap:8px; font-size:11px; color:#94a3b8;">
+        <span>Kunci Jawaban:</span>
+        <select class="form-input ans-sel" style="width:auto; padding:4px 8px;">
+          ${[0, 1, 2, 3].map((idx) => `<option value="${idx}" ${Number(q.jawab) === idx ? 'selected' : ''}>Opsi ${labels[idx]}</option>`).join('')}
+        </select>
+      </div>
+      <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
+        ${[0, 1, 2, 3].map((o) => {
+          const optText = q.opsi[o] || '';
+          const optImg = q.opsiGambar[o] || '';
+          return `
+            <div style="background:rgba(15,23,42,0.5); padding:6px; border-radius:8px;">
+              <div style="font-size:11px; font-weight:700; color:#38bdf8; margin-bottom:4px;">Opsi ${labels[o]}</div>
+              <div class="o-input-row">
+                <input type="text" class="form-input o-in" data-o="${o}" value="${optText.replace(/"/g, '&quot;')}" placeholder="Teks ${labels[o]}" style="flex:1; min-width:120px;" />
+                <input type="text" class="form-input o-img-in" data-o="${o}" value="${optImg.replace(/"/g, '&quot;')}" placeholder="URL Gambar ${labels[o]} (opsional)" style="flex:1; min-width:140px;" />
+                ${optImg ? `<img src="${optImg.replace(/"/g, '&quot;')}" class="o-img-preview" alt="Preview ${labels[o]}" />` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
       </div>
     `;
+
     card.querySelector('.q-in').addEventListener('input', (e) => (q.q = e.target.value));
-    card.querySelectorAll('.o-in').forEach((inp) => inp.addEventListener('input', (e) => (q.opsi[Number(e.target.dataset.o)] = e.target.value)));
+    card.querySelector('.img-in').addEventListener('change', (e) => {
+      q.gambar = e.target.value.trim();
+      renderTeacher();
+    });
+    card.querySelector('.ans-sel').addEventListener('change', (e) => {
+      q.jawab = Number(e.target.value);
+    });
+    card.querySelectorAll('.o-in').forEach((inp) =>
+      inp.addEventListener('input', (e) => (q.opsi[Number(e.target.dataset.o)] = e.target.value))
+    );
+    card.querySelectorAll('.o-img-in').forEach((inp) =>
+      inp.addEventListener('change', (e) => {
+        q.opsiGambar[Number(e.target.dataset.o)] = e.target.value.trim();
+        renderTeacher();
+      })
+    );
     card.querySelector('button').addEventListener('click', () => { m.soal.splice(qIdx, 1); renderTeacher(); });
     qWrap.appendChild(card);
   });
 }
 
 document.getElementById('btn-open-teacher').addEventListener('click', () => {
+  if (!verifyTeacherPin()) return;
   draftPack = structuredClone(appState.pack);
   selIdx = 0;
   renderTeacher();
@@ -886,7 +1057,7 @@ document.getElementById('btn-add-mapel').addEventListener('click', () => {
   if (draftPack.mapel.length >= 8) return;
   draftPack.mapel.push({
     id: 'm_' + Date.now(), nama: `Gedung ${draftPack.mapel.length + 1}`, badge: 'Mapel', warna: '#8b5cf6', waktu: 20, materi: '',
-    soal: [{ q: 'Pertanyaan baru?', opsi: ['A', 'B', 'C', 'D'], jawab: 0, bahas: '' }]
+    soal: [{ q: 'Pertanyaan baru?', gambar: '', opsi: ['A', 'B', 'C', 'D'], opsiGambar: ['', '', '', ''], jawab: 0, bahas: '' }]
   });
   selIdx = draftPack.mapel.length - 1;
   renderTeacher();
@@ -899,7 +1070,7 @@ document.getElementById('btn-delete-mapel').addEventListener('click', () => {
 });
 document.getElementById('btn-add-question').addEventListener('click', () => {
   syncForm();
-  draftPack.mapel[selIdx]?.soal.push({ q: '', opsi: ['', '', '', ''], jawab: 0, bahas: '' });
+  draftPack.mapel[selIdx]?.soal.push({ q: '', gambar: '', opsi: ['', '', '', ''], opsiGambar: ['', '', '', ''], jawab: 0, bahas: '' });
   renderTeacher();
 });
 document.getElementById('btn-apply-pack').addEventListener('click', () => {
@@ -943,9 +1114,10 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
+  const pausedByTeacher = classroom.isGameplayPausedByTeacher();
 
   let moveMag = 0;
-  if (!hasOpenModal()) {
+  if (!hasOpenModal() && !pausedByTeacher) {
     const speed = keys['ShiftLeft'] || keys['ShiftRight'] ? 12 : 7.5;
     let f = joystickInput.y;
     let r = joystickInput.x;
@@ -981,11 +1153,14 @@ function animate() {
       interactPrompt.classList.add('hidden');
       touchInteractBtn.classList.add('hidden');
     }
+  } else {
+    interactPrompt.classList.add('hidden');
+    touchInteractBtn.classList.add('hidden');
   }
 
+  if (updateWorldEnv) updateWorldEnv(dt);
   updatePlayerAnimation(dt, moveMag, isGrounded);
   updateCollectibles(dt, elapsed);
-  if (updateWorldEnv) updateWorldEnv(dt);
 
   const targetCam = new THREE.Vector3(
     player.position.x + Math.sin(cameraAngle) * 11.5,
@@ -1002,18 +1177,4 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
-let highGraphics = true;
-const gfxBtn = document.getElementById('btn-toggle-gfx');
-gfxBtn?.addEventListener('click', () => {
-  highGraphics = !highGraphics;
-  renderer.shadowMap.enabled = highGraphics;
-  dirLight.castShadow = highGraphics;
-  renderer.setPixelRatio(highGraphics ? Math.min(window.devicePixelRatio, 2) : 1);
-  scene.traverse((obj) => {
-    if (obj.material) obj.material.needsUpdate = true;
-  });
-  gfxBtn.innerHTML = highGraphics ? '✨ <span>Grafik: Tinggi</span>' : '⚡ <span>Grafik: Ringan</span>';
-});
-
 animate();
