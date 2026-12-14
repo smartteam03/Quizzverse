@@ -46,8 +46,8 @@ class SoundEngine {
   }
 
   sfxCoin() {
-    this.playTone(987.77, 0.09, 'sine', 0.12, 0);     // B5
-    this.playTone(1318.51, 0.18, 'sine', 0.12, 0.07); // E6
+    this.playTone(987.77, 0.09, 'sine', 0.12, 0);
+    this.playTone(1318.51, 0.18, 'sine', 0.12, 0.07);
   }
 
   sfxBook() {
@@ -76,7 +76,6 @@ class SoundEngine {
 
   startBgm() {
     if (this.bgmTimer || this.muted) return;
-    // Melodi pentatonik lembut ceria (C5 - D5 - E5 - G5 - A5)
     const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 880.0, 783.99];
     this.bgmTimer = setInterval(() => {
       if (this.muted) return;
