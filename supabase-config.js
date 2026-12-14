@@ -7,7 +7,9 @@ export function isSupabaseConfigured() {
   return (
     Boolean(SUPABASE_CONFIG.url) &&
     Boolean(SUPABASE_CONFIG.anonKey) &&
-    !SUPABASE_CONFIG.url.includes('YOUR_PROJECT_REF') &&
-    !SUPABASE_CONFIG.anonKey.includes('YOUR_SUPABASE_ANON_KEY')
+    SUPABASE_CONFIG.url.startsWith('https://') &&
+    SUPABASE_CONFIG.url.includes('.supabase.co') &&
+    !SUPABASE_CONFIG.url.includes('sb_publishable_ulq6LHoWkNu0nGWX6TOp5A_ziHGaJVe') &&
+    !SUPABASE_CONFIG.anonKey.includes('sb_secret_jybyQEnAspHqReJnqTvIag_BIoINzu-')
   );
 }
