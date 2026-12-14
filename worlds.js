@@ -33,7 +33,6 @@ export const WORLDS = {
     buildEnv(envGroup) {
       envGroup.add(createSkyDome('#0284c7', '#bae6fd'));
 
-      // Jalan aspal + marka garis putih
       const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
       const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(7, 100), roadMat);
       roadNS.rotation.x = -Math.PI / 2;
@@ -46,7 +45,6 @@ export const WORLDS = {
       roadEW.receiveShadow = true;
       envGroup.add(roadNS, roadEW);
 
-      // Marka jalan putus-putus
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
       for (let z = -42; z <= 42; z += 5) {
         if (Math.abs(z + 14) < 4) continue;
@@ -56,7 +54,6 @@ export const WORLDS = {
         envGroup.add(s);
       }
 
-      // Pohon bertingkat lebih rimbun
       [[-6, 5], [6, 5], [-22, -4], [22, -4], [-18, -26], [18, -26], [0, 19], [-12, 14], [12, 14]].forEach(([x, z]) => {
         const tree = new THREE.Group();
         const trunk = new THREE.Mesh(
@@ -66,11 +63,17 @@ export const WORLDS = {
         trunk.position.y = 1.2;
         trunk.castShadow = true;
 
-        const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
-        const l1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 1), leafMat);
+        const l1 = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(1.75, 1),
+          new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 })
+        );
         l1.position.y = 2.9;
         l1.castShadow = true;
-        const l2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 1), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+
+        const l2 = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(1.2, 1),
+          new THREE.MeshStandardMaterial({ color: 0x22c55e })
+        );
         l2.position.set(0.4, 4.1, 0.2);
         l2.castShadow = true;
 
@@ -79,7 +82,6 @@ export const WORLDS = {
         envGroup.add(tree);
       });
 
-      // Awan mengambang (animasi di updateEnv)
       const clouds = [];
       const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
       for (let i = 0; i < 8; i++) {
@@ -116,12 +118,12 @@ export const WORLDS = {
     buildEnv(envGroup) {
       envGroup.add(createSkyDome('#020617', '#1e1b4b'));
 
-      // Planet bercincin di kejauhan
       const planet = new THREE.Mesh(
         new THREE.SphereGeometry(9, 24, 24),
         new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 })
       );
       planet.position.set(-45, 34, -75);
+
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(11.5, 16.5, 32),
         new THREE.MeshBasicMaterial({ color: 0xfde68a, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
@@ -130,7 +132,6 @@ export const WORLDS = {
       ring.position.copy(planet.position);
       envGroup.add(planet, ring);
 
-      // Bintang berkelip
       const count = 450;
       const pos = new Float32Array(count * 3);
       for (let i = 0; i < count; i++) {
@@ -157,7 +158,7 @@ export const WORLDS = {
       };
     }
   },
-  
+
   samudra: {
     id: 'samudra',
     name: 'Samudra',
@@ -185,7 +186,6 @@ export const WORLDS = {
         envGroup.add(coral);
       });
 
-      // Gelembung udara naik ke permukaan
       const bubbles = [];
       const bMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.65 });
       for (let i = 0; i < 35; i++) {
@@ -203,10 +203,11 @@ export const WORLDS = {
       };
     }
   },
+
   rimba: {
     id: 'rimba',
     name: 'Rimba Tropis',
-    subtitle: 'Hutan Hujan, Air Terjun & Satwa',
+    subtitle: 'Hutan Hujan & Satwa',
     skyColor: 0x86efac,
     fogNear: 36,
     fogFar: 110,
@@ -216,7 +217,6 @@ export const WORLDS = {
     buildEnv(envGroup) {
       envGroup.add(createSkyDome('#0f766e', '#bbf7d0'));
 
-      // Jalur setapak tanah
       const pathMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.9 });
       const path = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 85), pathMat);
       path.rotation.x = -Math.PI / 2;
@@ -224,7 +224,6 @@ export const WORLDS = {
       path.receiveShadow = true;
       envGroup.add(path);
 
-      // Pohon rimba tinggi & semak
       const treeSpots = [
         [-7, 6], [7, 4], [-18, -3], [18, -5],
         [-15, -22], [16, -24], [-9, 16], [10, 15], [0, -32]
@@ -250,7 +249,6 @@ export const WORLDS = {
         envGroup.add(t);
       });
 
-      // Kunang-kunang / spora cahaya mengambang
       const fireflies = [];
       const ffMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
       for (let i = 0; i < 28; i++) {
@@ -271,7 +269,7 @@ export const WORLDS = {
   nusantara: {
     id: 'nusantara',
     name: 'Nusantara',
-    subtitle: 'Kepulauan, Candi & Budaya',
+    subtitle: 'Kepulauan & Warisan Budaya',
     skyColor: 0x7dd3fc,
     fogNear: 45,
     fogFar: 130,
@@ -281,7 +279,6 @@ export const WORLDS = {
     buildEnv(envGroup) {
       envGroup.add(createSkyDome('#0369a1', '#fde68a'));
 
-      // Monumen / gapura bergaya candi di latar belakang
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
       const monument = new THREE.Group();
       for (let tier = 0; tier < 4; tier++) {
@@ -295,7 +292,6 @@ export const WORLDS = {
       monument.position.set(0, 0, -34);
       envGroup.add(monument);
 
-      // Pohon kelapa / tropis di sisi jalur
       [[-8, 5], [8, 5], [-20, -8], [20, -8], [-14, -22], [14, -22]].forEach(([x, z]) => {
         const palm = new THREE.Group();
         const stem = new THREE.Mesh(
@@ -315,5 +311,5 @@ export const WORLDS = {
         envGroup.add(palm);
       });
     }
-  },
+  }
 };
