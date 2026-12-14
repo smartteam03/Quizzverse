@@ -22,10 +22,11 @@ async function sbRequest(path, { method = 'GET', body = null } = {}) {
 }
 
 export class ClassroomManager {
-  constructor(getActivePackFn, applyPackFn, onSessionStateChangeFn = null) {
+  constructor(getActivePackFn, applyPackFn, onSessionStateChangeFn = null, verifyPinFn = null) {
     this.getActivePackFn = getActivePackFn;
     this.applyPackFn = applyPackFn;
     this.onSessionStateChangeFn = onSessionStateChangeFn;
+    this.verifyPinFn = verifyPinFn;
     this.state = this.loadState();
     this.bindEvents();
     this.updateHeaderBadge();
@@ -36,12 +37,12 @@ export class ClassroomManager {
 
   loadState() {
     const initial = {
-      activeStudent: null, // { classCode, name, absen }
+      activeStudent: null,
       classes: {
         K7M2QX: {
           code: 'K7M2QX',
           title: 'Kelas Contoh - Eksplorasi Ilmu',
-          status: 'live', // 'lobby' | 'live'
+          status: 'live',
           pack: null,
           submissions: []
         }
@@ -221,6 +222,23 @@ export class ClassroomManager {
     if (nextStatus === 'live') sound.sfxStartGame();
   }
 
+  async updateClassPackAsync(code) {
+    const room = this.state.classes[code];
+    if (!room || typeof this.getActivePackFn !== 'function') return;
+
+    const latestPack = structuredClone(this.getActivePackFn());
+    room.pack = latestPack;
+    this.saveState();
+
+    if (isSupabaseConfigured()) {
+      await sbRequest(`classes?code=eq.${encodeURIComponent(code)}`, {
+        method: 'PATCH',
+        body: { pack: latestPack }
+      });
+    }
+    alert(`Paket soal terbaru berhasil diperbarui untuk kelas ${code}!`);
+  }
+
   renderSessionStatusBadge(code) {
     const el = document.getElementById('session-status-indicator');
     const startBtn = document.getElementById('btn-start-session');
@@ -360,11 +378,19 @@ export class ClassroomManager {
           ? this.state.activeStudent.classCode
           : codes[0];
 
+    modal.classList.remove('hidden');
+
     if (activeCode) {
       selectEl.value = activeCode;
-      await this.refreshTeacherMonitor(activeCode);
+      this.renderSessionStatusBadge(activeCode);
+      this.renderReportTable(activeCode);
+      this.renderLeaderboard(activeCode);
+      try {
+        await this.refreshTeacherMonitor(activeCode);
+      } catch (err) {
+        console.warn('Gagal memuat data cloud, menampilkan data lokal:', err);
+      }
     }
-    modal.classList.remove('hidden');
   }
 
   async refreshTeacherMonitor(code) {
@@ -594,7 +620,10 @@ export class ClassroomManager {
     });
     document.getElementById('btn-leave-class')?.addEventListener('click', () => this.leaveClass());
 
-    document.getElementById('btn-open-report')?.addEventListener('click', () => this.openReportModal());
+    document.getElementById('btn-open-report')?.addEventListener('click', () => {
+      if (typeof this.verifyPinFn === 'function' && !this.verifyPinFn()) return;
+      this.openReportModal();
+    });
     document.getElementById('btn-close-report')?.addEventListener('click', () =>
       document.getElementById('report-modal')?.classList.add('hidden')
     );
@@ -608,6 +637,10 @@ export class ClassroomManager {
     document.getElementById('btn-hold-session')?.addEventListener('click', async () => {
       const code = document.getElementById('report-class-select')?.value;
       if (code) await this.setClassStatusAsync(code, 'lobby');
+    });
+    document.getElementById('btn-sync-pack-to-class')?.addEventListener('click', async () => {
+      const code = document.getElementById('report-class-select')?.value;
+      if (code) await this.updateClassPackAsync(code);
     });
     document.getElementById('btn-create-class')?.addEventListener('click', async () => {
       const input = document.getElementById('new-class-title');
