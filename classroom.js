@@ -44,6 +44,7 @@ export class ClassroomManager {
           title: 'Kelas Contoh - Eksplorasi Ilmu',
           status: 'live',
           pack: null,
+          members: [],
           submissions: []
         }
       }
@@ -52,9 +53,14 @@ export class ClassroomManager {
       const raw = localStorage.getItem(CLASSROOM_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
+        const classes = parsed.classes && Object.keys(parsed.classes).length ? parsed.classes : initial.classes;
+        Object.values(classes).forEach((room) => {
+          if (!Array.isArray(room.members)) room.members = [];
+          if (!Array.isArray(room.submissions)) room.submissions = [];
+        });
         return {
           activeStudent: parsed.activeStudent || null,
-          classes: parsed.classes && Object.keys(parsed.classes).length ? parsed.classes : initial.classes
+          classes
         };
       }
     } catch (_) {}
@@ -165,12 +171,14 @@ export class ClassroomManager {
           title: rows[0].title,
           status: rows[0].status || 'live',
           pack: rows[0].pack,
+          members: room?.members || [],
           submissions: room?.submissions || []
         };
         this.state.classes[code] = room;
-      } catch (_) {
+      } catch (err) {
+        console.error('Gagal memuat kelas:', err);
         if (statusEl) {
-          statusEl.textContent = 'Gagal menghubungkan ke server kelas.';
+          statusEl.textContent = 'Gagal menghubungkan ke server kelas. Cek Console (F12).';
           statusEl.style.color = '#f87171';
         }
         return;
@@ -183,6 +191,19 @@ export class ClassroomManager {
       return;
     }
 
+    const cleanAbsen = absen || '-';
+    if (!Array.isArray(room.members)) room.members = [];
+    const existsLocal = room.members.some(
+      (m) => m.name.toLowerCase() === name.toLowerCase() && (m.absen || '-') === cleanAbsen
+    );
+    if (!existsLocal) {
+      room.members.unshift({
+        name,
+        absen: cleanAbsen,
+        joinedAt: new Date().toLocaleTimeString('id-ID')
+      });
+    }
+
     this.state.activeStudent = { classCode: code, name, absen };
     if (room.pack && typeof this.applyPackFn === 'function') {
       this.applyPackFn(room.pack);
@@ -191,6 +212,18 @@ export class ClassroomManager {
     this.saveState();
     this.updateHeaderBadge();
     this.syncSessionLockBanner();
+
+    if (isSupabaseConfigured()) {
+      try {
+        await sbRequest('class_members', {
+          method: 'POST',
+          body: { class_code: code, student_name: name, absen: cleanAbsen }
+        });
+      } catch (err) {
+        console.warn('Gagal mencatat kehadiran di class_members:', err);
+      }
+    }
+
     sound.sfxStartGame();
     document.getElementById('join-class-modal')?.classList.add('hidden');
   }
@@ -210,10 +243,15 @@ export class ClassroomManager {
     this.saveState();
 
     if (isSupabaseConfigured()) {
-      await sbRequest(`classes?code=eq.${encodeURIComponent(code)}`, {
-        method: 'PATCH',
-        body: { status: nextStatus }
-      });
+      try {
+        await sbRequest(`classes?code=eq.${encodeURIComponent(code)}`, {
+          method: 'PATCH',
+          body: { status: nextStatus }
+        });
+      } catch (err) {
+        console.error('Gagal mengubah status kelas:', err);
+        alert('Gagal memperbarui status kelas ke server. Cek Console (F12).');
+      }
     }
 
     this.updateHeaderBadge();
@@ -231,10 +269,16 @@ export class ClassroomManager {
     this.saveState();
 
     if (isSupabaseConfigured()) {
-      await sbRequest(`classes?code=eq.${encodeURIComponent(code)}`, {
-        method: 'PATCH',
-        body: { pack: latestPack }
-      });
+      try {
+        await sbRequest(`classes?code=eq.${encodeURIComponent(code)}`, {
+          method: 'PATCH',
+          body: { pack: latestPack }
+        });
+      } catch (err) {
+        console.error('Gagal memperbarui paket soal kelas:', err);
+        alert('Gagal menyimpan soal ke kelas di server. Cek Console (F12).');
+        return;
+      }
     }
     alert(`Paket soal terbaru berhasil diperbarui untuk kelas ${code}!`);
   }
@@ -275,6 +319,7 @@ export class ClassroomManager {
 
     const room = this.state.classes[student.classCode];
     if (room) {
+      if (!Array.isArray(room.submissions)) room.submissions = [];
       room.submissions.unshift({
         id: 'local_' + Date.now(),
         classCode: payload.class_code,
@@ -295,7 +340,8 @@ export class ClassroomManager {
       try {
         await sbRequest('submissions', { method: 'POST', body: payload });
       } catch (err) {
-        console.warn('Tersimpan lokal sementara:', err);
+        console.error('Gagal kirim nilai ke Supabase:', err);
+        alert('Gagal menyimpan nilai ke server kelas. Cek Console (F12).');
       }
     }
   }
@@ -306,17 +352,73 @@ export class ClassroomManager {
     const currentPack =
       typeof this.getActivePackFn === 'function' ? structuredClone(this.getActivePackFn()) : null;
 
-    const newRoom = { code, title, status: 'lobby', pack: currentPack, submissions: [] };
+    const newRoom = {
+      code,
+      title,
+      status: 'lobby',
+      pack: currentPack,
+      members: [],
+      submissions: []
+    };
     this.state.classes[code] = newRoom;
     this.saveState();
 
     if (isSupabaseConfigured()) {
-      await sbRequest('classes', {
-        method: 'POST',
-        body: { code, title, status: 'lobby', pack: currentPack }
-      });
+      try {
+        await sbRequest('classes', {
+          method: 'POST',
+          body: { code, title, status: 'lobby', pack: currentPack }
+        });
+      } catch (err) {
+        console.error('Gagal membuat kelas di Supabase:', err);
+        alert('Kelas tersimpan lokal, namun gagal tersimpan ke server Supabase. Cek Console (F12).');
+      }
     }
     return newRoom;
+  }
+
+  async fetchJoinedMembers(code) {
+    if (!isSupabaseConfigured() || !code) {
+      return this.state.classes[code]?.members || [];
+    }
+    try {
+      const rows = await sbRequest(
+        `class_members?class_code=eq.${encodeURIComponent(code)}&order=joined_at.desc`
+      );
+      const mapped = (rows || []).map((r) => ({
+        name: r.student_name,
+        absen: r.absen || '-',
+        joinedAt: new Date(r.joined_at).toLocaleTimeString('id-ID')
+      }));
+      if (this.state.classes[code]) {
+        this.state.classes[code].members = mapped;
+        this.saveState();
+      }
+      return mapped;
+    } catch (err) {
+      console.warn('Gagal memuat daftar siswa bergabung:', err);
+      return this.state.classes[code]?.members || [];
+    }
+  }
+
+  renderJoinedStudents(code) {
+    const listEl = document.getElementById('joined-students-list');
+    const countEl = document.getElementById('joined-student-count');
+    if (!listEl) return;
+
+    const members = this.state.classes[code]?.members || [];
+    if (countEl) countEl.textContent = String(members.length);
+
+    if (!members.length) {
+      listEl.innerHTML = `<span style="font-size:12px; color:#94a3b8;">Belum ada siswa yang masuk ke kode kelas ini.</span>`;
+      return;
+    }
+
+    listEl.innerHTML = members
+      .map(
+        (m) => `<span class="student-chip">#${this.escapeHtml(m.absen)} • ${this.escapeHtml(m.name)}</span>`
+      )
+      .join('');
   }
 
   async fetchClassInfoAndSubmissions(code) {
@@ -383,6 +485,7 @@ export class ClassroomManager {
     if (activeCode) {
       selectEl.value = activeCode;
       this.renderSessionStatusBadge(activeCode);
+      this.renderJoinedStudents(activeCode);
       this.renderReportTable(activeCode);
       this.renderLeaderboard(activeCode);
       try {
@@ -394,8 +497,12 @@ export class ClassroomManager {
   }
 
   async refreshTeacherMonitor(code) {
-    await this.fetchClassInfoAndSubmissions(code);
+    await Promise.all([
+      this.fetchClassInfoAndSubmissions(code),
+      this.fetchJoinedMembers(code)
+    ]);
     this.renderSessionStatusBadge(code);
+    this.renderJoinedStudents(code);
     this.renderReportTable(code);
     this.renderLeaderboard(code);
   }
@@ -513,6 +620,7 @@ export class ClassroomManager {
           const code = document.getElementById('report-class-select')?.value;
           if (code && !document.getElementById('report-modal')?.classList.contains('hidden')) {
             this.renderSessionStatusBadge(code);
+            this.renderJoinedStudents(code);
             this.renderReportTable(code);
             this.renderLeaderboard(code);
           }
@@ -552,6 +660,14 @@ export class ClassroomManager {
           ref: '2'
         })
       );
+      ws.send(
+        JSON.stringify({
+          topic: 'realtime:public:class_members',
+          event: 'phx_join',
+          payload: { config: { postgres_changes: [{ event: 'INSERT', schema: 'public', table: 'class_members' }] } },
+          ref: '3'
+        })
+      );
       hb = setInterval(() => {
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: 'hb' }));
@@ -563,12 +679,13 @@ export class ClassroomManager {
       try {
         const msg = JSON.parse(event.data);
         const evType = msg?.payload?.data?.type;
+        const table = msg?.payload?.data?.table;
         const rec = msg?.payload?.data?.record;
         const targetCode = rec?.class_code || rec?.code;
 
         if (!targetCode) return;
 
-        if (evType === 'UPDATE' && this.state.classes[targetCode]) {
+        if (evType === 'UPDATE' && table === 'classes' && this.state.classes[targetCode]) {
           this.state.classes[targetCode].status = rec.status || 'live';
           this.saveState();
           this.updateHeaderBadge();
@@ -578,13 +695,18 @@ export class ClassroomManager {
           }
         }
 
-        if (evType === 'INSERT') {
+        if (evType === 'INSERT' && table === 'class_members') {
+          await this.fetchJoinedMembers(targetCode);
+        }
+
+        if (evType === 'INSERT' && table === 'submissions') {
           await this.fetchClassInfoAndSubmissions(targetCode);
         }
 
         const selectedCode = document.getElementById('report-class-select')?.value;
         if (selectedCode === targetCode && !document.getElementById('report-modal')?.classList.contains('hidden')) {
           this.renderSessionStatusBadge(selectedCode);
+          this.renderJoinedStudents(selectedCode);
           this.renderReportTable(selectedCode);
           this.renderLeaderboard(selectedCode);
         }
