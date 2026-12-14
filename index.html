@@ -19,20 +19,14 @@
     </div>
 
     <div class="top-actions">
-      <button id="btn-toggle-sound" class="action-btn btn-slate" type="button" title="Suara & Musik Latar">
-        🔊 <span>Suara</span>
-      </button>
-
       <span id="ui-class-badge" class="class-badge hidden"></span>
       <div class="stats">
         <div class="stat-pill">⭐ Lv.<span id="ui-level">1</span></div>
         <div class="stat-pill">⚡ <span id="ui-xp">0</span></div>
         <div class="stat-pill">🪙 <span id="ui-coins">0</span></div>
       </div>
-
-      <button id="btn-toggle-gfx" class="action-btn btn-slate" type="button" title="Ubah Kualitas Grafik">
-        ✨ <span>Grafik: Tinggi</span>
-      </button>
+      <button id="btn-toggle-gfx" class="action-btn btn-slate" type="button" title="Ubah Kualitas Grafik">✨ <span>Grafik: Tinggi</span></button>
+      <button id="btn-toggle-sound" class="action-btn btn-slate" type="button" title="Suara & Musik Latar">🔊 <span>Suara</span></button>
       <button id="btn-open-world" class="action-btn btn-cyan" type="button">🌍 <span>Dunia</span></button>
       <button id="btn-open-minigame" class="action-btn btn-rose" type="button">⚡ <span>Lari Kilat</span></button>
       <button id="btn-open-wardrobe" class="action-btn btn-purple" type="button">👕 <span>Karakter</span></button>
@@ -96,6 +90,7 @@
           <span id="quiz-lives">❤️❤️❤️</span>
           <span id="quiz-timer">⏱️ 20d</span>
         </div>
+        <img id="quiz-question-image" class="quiz-question-img hidden" alt="Gambar soal" />
         <h3 id="quiz-question" class="question-text"></h3>
         <div id="quiz-options" class="options-grid"></div>
         <div id="quiz-feedback" class="feedback-box hidden"></div>
@@ -142,7 +137,7 @@
       </div>
       <div id="mg-setup" class="modal-body">
         <div class="custom-group">
-          <label class="custom-label" for="mg-mapel-select">Pilih Mapel</label>
+          <label class="custom-label">Pilih Mapel</label>
           <select id="mg-mapel-select" class="form-input"></select>
         </div>
         <button id="btn-mg-start" type="button" class="btn-primary">Mulai Lari Kilat ➜</button>
@@ -153,6 +148,7 @@
           <span id="mg-combo">🔥 Combo 0</span>
           <span id="mg-timer">⏱️ 12d</span>
         </div>
+        <img id="mg-question-image" class="quiz-question-img hidden" alt="Gambar soal" />
         <h3 id="mg-question" class="question-text"></h3>
         <div id="mg-options" class="options-grid"></div>
         <div id="mg-feedback" class="feedback-box hidden"></div>
@@ -185,7 +181,7 @@
       </div>
       <div class="modal-body">
         <div class="custom-group">
-          <label class="custom-label" for="input-player-name">Nama Panggilan</label>
+          <label class="custom-label">Nama Panggilan</label>
           <input id="input-player-name" type="text" class="form-input" maxlength="20" />
         </div>
         <div class="custom-group">
@@ -225,16 +221,16 @@
       </div>
       <form id="form-join-class" class="modal-body">
         <div class="custom-group">
-          <label class="custom-label" for="input-class-code">Kode Kelas</label>
+          <label class="custom-label">Kode Kelas</label>
           <input id="input-class-code" type="text" class="form-input" maxlength="10" placeholder="Contoh: K7M2QX" style="text-transform:uppercase;" />
         </div>
         <div class="grid-2">
           <div class="custom-group">
-            <label class="custom-label" for="input-student-name">Nama Panggilan</label>
+            <label class="custom-label">Nama Panggilan</label>
             <input id="input-student-name" type="text" class="form-input" maxlength="25" />
           </div>
           <div class="custom-group">
-            <label class="custom-label" for="input-student-absen">No. Absen</label>
+            <label class="custom-label">No. Absen</label>
             <input id="input-student-absen" type="text" class="form-input" maxlength="10" />
           </div>
         </div>
@@ -262,19 +258,20 @@
           <input id="new-class-title" type="text" class="form-input" placeholder="Nama kelas baru (memakai paket soal aktif)..." />
           <button id="btn-create-class" type="button" class="btn-mini btn-emerald">+ Buat Kode</button>
         </div>
-        <div class="session-control-bar">
-          <span id="session-status-indicator" class="session-chip is-live">Status: ● PERMAINAN DIMULAI (AKTIF)</span>
-          <div class="share-btns">
-            <button id="btn-start-session" type="button" class="btn-mini btn-emerald">▶ Mulai Permainan</button>
-            <button id="btn-hold-session" type="button" class="btn-mini btn-amber-sm">⏸ Ruang Tunggu</button>
-          </div>
-        </div>
         <div class="report-toolbar">
           <select id="report-class-select" class="form-input" style="max-width:250px;"></select>
           <div class="share-btns">
             <input id="report-class-link" type="text" class="form-input" readonly style="width:200px; font-size:12px;" />
             <button id="btn-copy-class-link" type="button" class="btn-mini btn-blue">Salin Link</button>
             <button id="btn-export-csv" type="button" class="btn-mini">⬇ CSV</button>
+          </div>
+        </div>
+        <div class="session-control-bar">
+          <span id="session-status-indicator" class="session-chip is-live">Status: ● PERMAINAN DIMULAI (AKTIF)</span>
+          <div class="share-btns">
+            <button id="btn-start-session" type="button" class="btn-mini btn-emerald">▶ Mulai Permainan</button>
+            <button id="btn-hold-session" type="button" class="btn-mini btn-amber-sm">⏸ Ruang Tunggu</button>
+            <button id="btn-sync-pack-to-class" type="button" class="btn-mini btn-blue">🔄 Simpan Soal ke Kelas Ini</button>
           </div>
         </div>
         <div class="leaderboard-box">
@@ -317,7 +314,7 @@
       <div class="modal-body teacher-layout">
         <aside class="teacher-sidebar">
           <div class="form-group-sm">
-            <label for="teacher-pack-title">Judul Paket</label>
+            <label>Judul Paket</label>
             <input id="teacher-pack-title" type="text" class="form-input" />
           </div>
           <div class="sidebar-header">
@@ -342,26 +339,26 @@
         <section id="teacher-editor-panel" class="teacher-editor">
           <div class="grid-2">
             <div class="form-group-sm">
-              <label for="edit-mapel-name">Nama Gedung</label>
+              <label>Nama Gedung</label>
               <input id="edit-mapel-name" type="text" class="form-input" />
             </div>
             <div class="form-group-sm">
-              <label for="edit-mapel-badge">Badge Mapel</label>
+              <label>Badge Mapel</label>
               <input id="edit-mapel-badge" type="text" class="form-input" />
             </div>
           </div>
           <div class="grid-2">
             <div class="form-group-sm">
-              <label for="edit-mapel-color">Warna Gedung</label>
+              <label>Warna Gedung</label>
               <input id="edit-mapel-color" type="color" class="form-color" />
             </div>
             <div class="form-group-sm">
-              <label for="edit-mapel-time">Waktu (detik)</label>
+              <label>Waktu (detik)</label>
               <input id="edit-mapel-time" type="number" min="10" max="120" class="form-input" />
             </div>
           </div>
           <div class="form-group-sm">
-            <label for="edit-mapel-material">Materi</label>
+            <label>Materi</label>
             <textarea id="edit-mapel-material" rows="2" class="form-textarea"></textarea>
           </div>
           <div class="questions-header">
