@@ -1,6 +1,6 @@
 export const SUPABASE_CONFIG = {
-  url: 'https://YOUR_PROJECT_REF.supabase.co',
-  anonKey: 'YOUR_PUBLISHABLE_OR_ANON_KEY'
+  url: 'https://vfotzuxptutrglpelyqp.supabase.co',
+  anonKey: 'sb_publishable_nP_k2Wzn5TnMe3FrLfolEQ_isByXWAt'
 };
 
 export function isSupabaseConfigured() {
